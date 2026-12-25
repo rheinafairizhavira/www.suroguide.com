@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna SuroGuide yang tersinkron dengan Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "poin": { "type": "number", "minimum": 0 },
+        "saldo": { "type": "number", "minimum": 0 },
+        "activePlanId": { "type": "string", "enum": ["free", "trip3", "trip7", "monthly"] },
+        "totalOrders": { "type": "number", "minimum": 0 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "poin", "saldo", "activePlanId", "totalOrders", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Transaksi pemesanan tiket wisata, hotel, kuliner, event, dan paket Premium dengan alur QRIS hingga E-Ticket.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "bookingCode": { "type": "string", "maxLength": 40 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "itemType": { "type": "string", "enum": ["wisata", "hotel", "kuliner", "kafe", "bar", "event", "transport", "premium"] },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "itemTitle": { "type": "string", "maxLength": 180 },
+        "itemAddress": { "type": "string", "maxLength": 300 },
+        "itemPhone": { "type": "string", "maxLength": 80 },
+        "visitDate": { "type": "string", "maxLength": 40 },
+        "qty": { "type": "number", "minimum": 1, "maximum": 50 },
+        "unitPrice": { "type": "number", "minimum": 0 },
+        "discount": { "type": "number", "minimum": 0 },
+        "voucherCode": { "type": "string", "maxLength": 40 },
+        "totalAmount": { "type": "number", "minimum": 0 },
+        "paymentMethod": { "type": "string", "enum": ["qris", "suropay", "va_bca"] },
+        "status": { "type": "string", "enum": ["pending", "paid", "cancelled", "used"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bookingCode", "ownerId", "userEmail", "customerName", "customerPhone", "itemType", "itemId", "itemTitle", "visitDate", "qty", "unitPrice", "discount", "totalAmount", "paymentMethod", "status", "createdAt", "updatedAt"]
+    },
+    "CatalogOverride": {
+      "title": "CatalogOverride",
+      "description": "Data tempat baru atau perubahan katalog resmi Surabaya yang dikelola oleh admin di Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 180 },
+        "cat": { "type": "string", "enum": ["Destinasi", "Restoran", "Kafe", "Bar", "Wisata Bahari", "Event", "Penginapan", "Transportasi", "Oleh-Oleh"] },
+        "area": { "type": "string", "maxLength": 80 },
+        "addr": { "type": "string", "maxLength": 320 },
+        "phone": { "type": "string", "maxLength": 80 },
+        "price": { "type": "number", "minimum": 0 },
+        "desc": { "type": "string", "maxLength": 600 },
+        "active": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "cat", "area", "addr", "price", "active", "createdAt", "updatedAt"]
+    },
+    "Voucher": {
+      "title": "Voucher",
+      "description": "Kode voucher promo dan diskon SuroGuide yang dikelola di cloud.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 140 },
+        "desc": { "type": "string", "maxLength": 240 },
+        "discountType": { "type": "string", "enum": ["flat", "percent"] },
+        "discountValue": { "type": "number", "minimum": 0 },
+        "minSpend": { "type": "number", "minimum": 0 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "title", "desc", "discountType", "discountValue", "minSpend", "active", "createdAt", "updatedAt"]
+    },
+    "UsageLog": {
+      "title": "UsageLog",
+      "description": "Catatan aktivitas penggunaan aplikasi dan audit admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "maxLength": 80 },
+        "detail": { "type": "string", "maxLength": 300 },
+        "path": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorEmail", "action", "detail", "path", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Pengaturan banner promo dan konfigurasi operasional SuroGuide.",
+      "type": "object",
+      "properties": {
+        "promoBannerText": { "type": "string", "maxLength": 240 },
+        "promoBannerActive": { "type": "boolean" },
+        "supportWhatsapp": { "type": "string", "maxLength": 40 },
+        "supportEmail": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["promoBannerText", "promoBannerActive", "supportWhatsapp", "supportEmail", "updatedAt"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil privat pengguna dan role akses."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Pesanan dan E-Ticket milik pengguna, dapat dikelola oleh admin."
+    },
+    "/catalog_overrides/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogOverride" },
+      "description": "Tambahan atau revisi katalog Surabaya yang dikelola admin."
+    },
+    "/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/Voucher" },
+      "description": "Kode voucher promo resmi SuroGuide."
+    },
+    "/usage_logs/{logId}": {
+      "schema": { "$ref": "#/entities/UsageLog" },
+      "description": "Log penggunaan dan audit trail untuk dashboard admin."
+    },
+    "/settings/{docId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Konfigurasi operasional aplikasi."
+    }
+  }
+}

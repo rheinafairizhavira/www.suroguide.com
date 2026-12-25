@@ -1,0 +1,6 @@
+{
+  "name": "SuroGuide",
+  "description": "Asisten wisata digital berbasis AI dan AR untuk menjelajahi kota Surabaya secara cerdas, hemat, dan bergaya.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

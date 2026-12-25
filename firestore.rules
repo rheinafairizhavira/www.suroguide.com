@@ -1,0 +1,298 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable hardened helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() && request.auth.token.email == 'rheinafairizhavira@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerified()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isValidUserProfile(d) {
+      return d.keys().hasAll(['uid', 'email', 'displayName', 'role', 'poin', 'saldo', 'activePlanId', 'totalOrders', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'phone', 'role', 'poin', 'saldo', 'activePlanId', 'totalOrders', 'createdAt', 'updatedAt'])
+        && isValidId(d.uid)
+        && d.email is string && d.email.size() >= 3 && d.email.size() <= 160
+        && d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 120
+        && (!('photoURL' in d) || (d.photoURL is string && d.photoURL.size() <= 500))
+        && (!('phone' in d) || (d.phone is string && d.phone.size() <= 40))
+        && d.role in ['user', 'admin']
+        && d.poin is number && d.poin >= 0 && d.poin <= 10000000
+        && d.saldo is number && d.saldo >= 0 && d.saldo <= 100000000
+        && d.activePlanId in ['free', 'trip3', 'trip7', 'monthly']
+        && d.totalOrders is number && d.totalOrders >= 0 && d.totalOrders <= 100000
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidOrder(d) {
+      return d.keys().hasAll(['id', 'bookingCode', 'ownerId', 'userEmail', 'customerName', 'customerPhone', 'itemType', 'itemId', 'itemTitle', 'visitDate', 'qty', 'unitPrice', 'discount', 'totalAmount', 'paymentMethod', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['id', 'bookingCode', 'ownerId', 'userEmail', 'customerName', 'customerPhone', 'itemType', 'itemId', 'itemTitle', 'itemAddress', 'itemPhone', 'visitDate', 'qty', 'unitPrice', 'discount', 'voucherCode', 'totalAmount', 'paymentMethod', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(d.id)
+        && d.bookingCode is string && d.bookingCode.size() >= 4 && d.bookingCode.size() <= 40
+        && isValidId(d.ownerId)
+        && d.userEmail is string && d.userEmail.size() >= 3 && d.userEmail.size() <= 160
+        && d.customerName is string && d.customerName.size() >= 1 && d.customerName.size() <= 120
+        && d.customerPhone is string && d.customerPhone.size() <= 40
+        && d.itemType in ['wisata', 'hotel', 'kuliner', 'kafe', 'bar', 'event', 'transport', 'premium']
+        && d.itemId is string && d.itemId.size() >= 1 && d.itemId.size() <= 128
+        && d.itemTitle is string && d.itemTitle.size() >= 1 && d.itemTitle.size() <= 180
+        && (!('itemAddress' in d) || (d.itemAddress is string && d.itemAddress.size() <= 300))
+        && (!('itemPhone' in d) || (d.itemPhone is string && d.itemPhone.size() <= 80))
+        && d.visitDate is string && d.visitDate.size() >= 1 && d.visitDate.size() <= 40
+        && d.qty is number && d.qty >= 1 && d.qty <= 50
+        && d.unitPrice is number && d.unitPrice >= 0 && d.unitPrice <= 100000000
+        && d.discount is number && d.discount >= 0 && d.discount <= 100000000
+        && (!('voucherCode' in d) || (d.voucherCode is string && d.voucherCode.size() <= 40))
+        && d.totalAmount is number && d.totalAmount >= 0 && d.totalAmount <= 500000000
+        && d.paymentMethod in ['qris', 'suropay', 'va_bca']
+        && d.status in ['pending', 'paid', 'cancelled', 'used']
+        && (!('notes' in d) || (d.notes is string && d.notes.size() <= 300))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidCatalogOverride(d) {
+      return d.keys().hasAll(['id', 'name', 'cat', 'area', 'addr', 'price', 'active', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['id', 'name', 'cat', 'area', 'addr', 'phone', 'price', 'desc', 'active', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(d.id)
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 180
+        && d.cat in ['Destinasi', 'Restoran', 'Kafe', 'Bar', 'Wisata Bahari', 'Event', 'Penginapan', 'Transportasi', 'Oleh-Oleh']
+        && d.area is string && d.area.size() >= 1 && d.area.size() <= 80
+        && d.addr is string && d.addr.size() >= 1 && d.addr.size() <= 320
+        && (!('phone' in d) || (d.phone is string && d.phone.size() <= 80))
+        && d.price is number && d.price >= 0 && d.price <= 100000000
+        && (!('desc' in d) || (d.desc is string && d.desc.size() <= 600))
+        && d.active is bool
+        && (!('updatedBy' in d) || (d.updatedBy is string && d.updatedBy.size() <= 160))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidVoucher(d) {
+      return d.keys().hasAll(['code', 'title', 'desc', 'discountType', 'discountValue', 'minSpend', 'active', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['code', 'title', 'desc', 'discountType', 'discountValue', 'minSpend', 'active', 'createdAt', 'updatedAt'])
+        && d.code is string && d.code.size() >= 2 && d.code.size() <= 40
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 140
+        && d.desc is string && d.desc.size() <= 240
+        && d.discountType in ['flat', 'percent']
+        && d.discountValue is number && d.discountValue >= 0 && d.discountValue <= 10000000
+        && d.minSpend is number && d.minSpend >= 0 && d.minSpend <= 100000000
+        && d.active is bool
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidUsageLog(d) {
+      return d.keys().hasAll(['id', 'actorUid', 'actorEmail', 'action', 'detail', 'path', 'createdAt'])
+        && d.keys().hasOnly(['id', 'actorUid', 'actorEmail', 'action', 'detail', 'path', 'createdAt'])
+        && isValidId(d.id)
+        && isValidId(d.actorUid)
+        && d.actorEmail is string && d.actorEmail.size() >= 3 && d.actorEmail.size() <= 160
+        && d.action is string && d.action.size() >= 1 && d.action.size() <= 80
+        && d.detail is string && d.detail.size() <= 300
+        && d.path is string && d.path.size() <= 120
+        && d.createdAt is timestamp;
+    }
+
+    function isValidAppSettings(d) {
+      return d.keys().hasAll(['promoBannerText', 'promoBannerActive', 'supportWhatsapp', 'supportEmail', 'updatedAt'])
+        && d.keys().hasOnly(['promoBannerText', 'promoBannerActive', 'supportWhatsapp', 'supportEmail', 'updatedAt'])
+        && d.promoBannerText is string && d.promoBannerText.size() <= 240
+        && d.promoBannerActive is bool
+        && d.supportWhatsapp is string && d.supportWhatsapp.size() <= 40
+        && d.supportEmail is string && d.supportEmail.size() <= 120
+        && d.updatedAt is timestamp;
+    }
+
+    // 3. Users collection (PII isolated to owner or admin; no self role escalation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'user' || (isBootstrapAdmin() && incoming().role == 'admin'));
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Admin manages user role or stats
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'activePlanId', 'poin', 'saldo', 'totalOrders', 'displayName', 'phone', 'photoURL', 'updatedAt']))
+          // Action: Owner updates profile contact details
+          || (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'phone', 'updatedAt']))
+          // Action: Owner updates wallet/points/plan/orders after simulated checkout
+          || (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['poin', 'saldo', 'activePlanId', 'totalOrders', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 4. Orders collection (strictly owner-scoped or admin)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().id == orderId
+        && incoming().ownerId == request.auth.uid
+        && incoming().userEmail == request.auth.token.email
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().id == existing().id
+        && incoming().bookingCode == existing().bookingCode
+        && incoming().ownerId == existing().ownerId
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Admin override / verification / check-in / cancel
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']))
+          // Owner confirms simulated QRIS/SuroPay/VA payment from pending -> paid
+          || (
+            isOwner(existing().ownerId)
+            && existing().status == 'pending'
+            && incoming().status == 'paid'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentMethod', 'updatedAt'])
+          )
+          // Owner cancels pending order
+          || (
+            isOwner(existing().ownerId)
+            && existing().status == 'pending'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // 5. Catalog overrides (public read for browsing, admin-only write)
+    match /catalog_overrides/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+
+      allow create: if isAdmin()
+        && isValidId(itemId)
+        && isValidCatalogOverride(incoming())
+        && incoming().id == itemId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(itemId)
+        && isValidCatalogOverride(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cat', 'area', 'addr', 'phone', 'price', 'desc', 'active', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // 6. Vouchers (public read for checkout promo display, admin-only write)
+    match /vouchers/{voucherId} {
+      allow get: if isValidId(voucherId);
+      allow list: if true;
+
+      allow create: if isAdmin()
+        && isValidId(voucherId)
+        && isValidVoucher(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(voucherId)
+        && isValidVoucher(incoming())
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'desc', 'discountType', 'discountValue', 'minSpend', 'active', 'updatedAt']);
+
+      allow delete: if isValidId(voucherId) && isAdmin();
+    }
+
+    // 7. Usage & audit logs (signed-in users append their own logs; admin reads all)
+    match /usage_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidUsageLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().actorEmail == request.auth.token.email
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // 8. App settings (public read for banner/support info, admin-only write)
+    match /settings/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+
+      allow create, update: if isAdmin()
+        && isValidId(docId)
+        && isValidAppSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+  }
+}
